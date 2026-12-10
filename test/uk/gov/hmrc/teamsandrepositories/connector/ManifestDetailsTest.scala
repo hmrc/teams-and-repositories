@@ -18,7 +18,6 @@ package uk.gov.hmrc.teamsandrepositories.connector
 
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import uk.gov.hmrc.teamsandrepositories.connector.GhRepository.ManifestDetails
 import uk.gov.hmrc.teamsandrepositories.model.{RepoType, Organisation, ServiceType, Tag, TestType}
 
 import java.time.Instant
