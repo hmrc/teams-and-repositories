@@ -45,6 +45,7 @@ case class GitRepository(
   teamNames           : Seq[String]              = Nil,
   prototypeName       : Option[String]           = None,
   prototypeAutoPublish: Option[Boolean]          = None,
+  serviceNowMapping   : Option[String]           = None,
   repositoryYamlText  : Option[String]           = None,
   lastUpdated         : Instant                  = Instant.now()
 )
