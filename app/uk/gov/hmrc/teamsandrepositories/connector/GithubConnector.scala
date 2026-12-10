@@ -476,7 +476,8 @@ case class GhRepository(
             endOfLifeDate        = None,
             owningTeams          = Seq.empty,
             prototypeName        = None,
-            prototypeAutoPublish = None
+            prototypeAutoPublish = None,
+            serviceNowMapping    = None
           )
         )
 
@@ -519,6 +520,7 @@ case class GhRepository(
       isDeprecated         = manifestDetails.isDeprecated,
       prototypeName        = prototypeName,
       prototypeAutoPublish = manifestDetails.prototypeAutoPublish,
+      serviceNowMapping    = manifestDetails.serviceNowMapping,
       repositoryYamlText   = repositoryYamlText
     )
 
@@ -536,7 +538,8 @@ object GhRepository:
     owningTeams         : Seq[String],
     isDeprecated        : Boolean = false,
     prototypeName       : Option[String],
-    prototypeAutoPublish: Option[Boolean]
+    prototypeAutoPublish: Option[Boolean],
+    serviceNowMapping   : Option[String]
   )
 
   object ManifestDetails:
@@ -576,6 +579,7 @@ object GhRepository:
           , isDeprecated         = config.get[Boolean]("deprecated").getOrElse(false)
           , prototypeName        = config.get[String]("prototype-name")
           , prototypeAutoPublish = config.get[Boolean]("prototype-auto-publish")
+          , serviceNowMapping    = config.get[String]("serviceNowMapping")
           )
           Some(manifestDetails)
 

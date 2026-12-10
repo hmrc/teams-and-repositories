@@ -214,6 +214,19 @@ class ManifestDetailsTest extends AnyWordSpec with Matchers:
         data.testType.fold(fail("Unable to parse test-type in yaml")): tt =>
           tt shouldBe TestType.Performance
 
+    "parse serviceNowMapping key when defined" in:
+      val manifest =
+        """
+          |type: service
+          |service-type: frontend
+          |digital-service: $input
+          |serviceNowMapping: some-mapping
+          |""".stripMargin
+
+      val details = ManifestDetails.parse("test-repo", manifest)
+      details.isDefined shouldBe true
+      details.get.serviceNowMapping shouldBe Some("some-mapping")
+
     "derive test type from repo name" in:
       ManifestDetails.deriveTestType("example-performance-tests")
         .fold(fail("Unable to parse test-type from performance-tests in repo name")): tt =>
