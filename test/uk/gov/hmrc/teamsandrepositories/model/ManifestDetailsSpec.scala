@@ -14,16 +14,14 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.teamsandrepositories.connector
+package uk.gov.hmrc.teamsandrepositories.model
 
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import uk.gov.hmrc.teamsandrepositories.connector.GhRepository.ManifestDetails
-import uk.gov.hmrc.teamsandrepositories.model.{RepoType, Organisation, ServiceType, Tag, TestType}
 
 import java.time.Instant
 
-class ManifestDetailsTest extends AnyWordSpec with Matchers:
+class ManifestDetailsSpec extends AnyWordSpec with Matchers:
 
   "ManifestDetails.Parse" should:
 
@@ -226,6 +224,19 @@ class ManifestDetailsTest extends AnyWordSpec with Matchers:
       val details = ManifestDetails.parse("test-repo", manifest)
       details.isDefined shouldBe true
       details.get.serviceNowMapping shouldBe Some("some-mapping")
+
+    "return no mapping when the key is absent" in:
+      ManifestDetails.parse("repo", "type: service").get.serviceNowMapping shouldBe None
+
+    "retain the existing behavior for null and unexpected mapping types" in:
+      val parsedUnexpected = ManifestDetails.parse("repo", "serviceNowMapping: 123")
+      parsedUnexpected.get.serviceNowMapping shouldBe Some("123")
+
+      val parsedYamlWithNull = ManifestDetails.parse("repo", "serviceNowMapping: null")
+      parsedYamlWithNull.get.serviceNowMapping shouldBe None
+
+    "return None for malformed YAML" in:
+      ManifestDetails.parse("repo", "serviceNowMapping: [") shouldBe None
 
     "derive test type from repo name" in:
       ManifestDetails.deriveTestType("example-performance-tests")

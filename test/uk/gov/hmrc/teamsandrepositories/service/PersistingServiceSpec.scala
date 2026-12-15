@@ -116,6 +116,42 @@ class PersistingServiceSpec
         persistedRepos.map(_.name) should contain theSameElementsAs List("repo-1", "repo-2", "repo-3", "repo-4")
         persistedRepos.map(r => r.name -> r).toMap.get("repo-4").map(_.teamNames) shouldBe Some(Seq.empty)
 
+      "persist service mappings and raw repository YAML for team and orphan repositories" in new Setup:
+        val teamYaml = "# team manifest\ntype: service\nserviceNowMapping: team-mapping\n"
+        val orphanYaml = "type: library\nserviceNowMapping: orphan-mapping\n# retained comment\n"
+        val noMappingYaml = "type: service\n# no mapping\n"
+        val malformedYaml = "serviceNowMapping: ["
+        val teamRepo = aRepo.copy(name = "team-repo", repositoryYamlText = Some(teamYaml))
+        val orphanRepo = aRepo.copy(name = "orphan-repo", repositoryYamlText = Some(orphanYaml))
+        val noMappingRepo = aRepo.copy(name = "no-mapping-repo", repositoryYamlText = Some(noMappingYaml))
+        val missingRepo = aRepo.copy(name = "missing-repo", repositoryYamlText = None)
+        val malformedRepo = aRepo.copy(name = "malformed-repo", repositoryYamlText = Some(malformedYaml))
+
+        when(githubConnector.getTeams()).thenReturn(Future.successful(List(teamA)))
+        when(githubConnector.getReposForTeam(teamA)).thenReturn(Future.successful(List(teamRepo, malformedRepo)))
+        when(githubConnector.getRepos()).thenReturn(Future.successful(List(teamRepo, orphanRepo, noMappingRepo, missingRepo, malformedRepo)))
+        when(serviceConfigsConnector.getFrontendServices()).thenReturn(Future.successful(Set.empty))
+        when(serviceConfigsConnector.getAdminFrontendServices()).thenReturn(Future.successful(Set.empty))
+
+        onTest.updateTeamsAndRepositories().futureValue
+
+        val argCaptor: ArgumentCaptor[Seq[GitRepository]] = ArgumentCaptor.forClass(classOf[Seq[GitRepository]])
+        verify(reposPersistence).putRepos(argCaptor.capture(), any)
+        val persisted = argCaptor.getValue.map(repo => repo.name -> repo).toMap
+        persisted.keySet shouldBe Set("team-repo", "orphan-repo", "no-mapping-repo", "missing-repo", "malformed-repo")
+        persisted("team-repo").teamNames shouldBe Seq("team-a")
+        persisted("team-repo").serviceNowMapping shouldBe Some("team-mapping")
+        persisted("team-repo").repositoryYamlText shouldBe Some(teamYaml)
+        persisted("orphan-repo").teamNames shouldBe empty
+        persisted("orphan-repo").serviceNowMapping shouldBe Some("orphan-mapping")
+        persisted("orphan-repo").repositoryYamlText shouldBe Some(orphanYaml)
+        persisted("no-mapping-repo").serviceNowMapping shouldBe None
+        persisted("no-mapping-repo").repositoryYamlText shouldBe Some(noMappingYaml)
+        persisted("missing-repo").serviceNowMapping shouldBe None
+        persisted("missing-repo").repositoryYamlText shouldBe None
+        persisted("malformed-repo").serviceNowMapping shouldBe None
+        persisted("malformed-repo").repositoryYamlText shouldBe Some(malformedYaml)
+
       "assign service type" in new Setup:
         val repo1: GhRepository = aRepo.copy(name = "other")                                                                           // Other repo type
         val repo2: GhRepository = aRepo.copy(name = "front-route",   repoTypeHeuristics = aHeuristics.copy(hasApplicationConf = true)) // Defined by frontend routes (not name)
