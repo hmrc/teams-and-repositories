@@ -24,7 +24,7 @@ import org.scalatest.wordspec.AnyWordSpec
 import uk.gov.hmrc.teamsandrepositories.connector.{BranchProtection, BranchProtectionRules, BuildDeployApiConnector, GhRepository, GithubConnector, RequiredStatusChecks}
 import uk.gov.hmrc.teamsandrepositories.persistence.{RepositoriesPersistence, JenkinsJobsPersistence}
 import uk.gov.hmrc.teamsandrepositories.persistence.JenkinsJobsPersistence.Job
-import uk.gov.hmrc.teamsandrepositories.model.RepoType
+import uk.gov.hmrc.teamsandrepositories.model.{GitRepository, RepoType}
 
 import java.time.Instant
 import scala.concurrent.Future
@@ -116,19 +116,19 @@ class BranchProtectionServiceSpec
 
   "shouldUpdateRepo" should:
     "return false when cached repo has no branch protection info" in new Setup:
-      val repo = someRepository.copy(branchProtection = None).toGitRepository
+      val repo = GitRepository.fromGhRepository(someRepository.copy(branchProtection = None))
       service.shouldUpdateRepo("some-pr-builder", repo) shouldBe false
 
     "return true when cached repo has no current required status checks" in new Setup:
-      val repo = someRepository.toGitRepository
+      val repo = GitRepository.fromGhRepository(someRepository)
       service.shouldUpdateRepo("some-pr-builder", repo) shouldBe true
 
     "return false when pr builder is already a required status check" in new Setup:
-      val repo = someRepository.copy(branchProtection = Some(BranchProtection(true, true, true, Seq("some-pr-builder")))).toGitRepository
+      val repo = GitRepository.fromGhRepository(someRepository.copy(branchProtection = Some(BranchProtection(true, true, true, Seq("some-pr-builder")))))
       service.shouldUpdateRepo("some-pr-builder", repo) shouldBe false
 
     "return true when cached repo has other required status checks but not this pr builder" in new Setup:
-      val repo = someRepository.copy(branchProtection = Some(BranchProtection(true, true, true, Seq("another-check")))).toGitRepository
+      val repo = GitRepository.fromGhRepository(someRepository.copy(branchProtection = Some(BranchProtection(true, true, true, Seq("another-check")))))
       service.shouldUpdateRepo("some-pr-builder", repo) shouldBe true
 
   "updateRulesWithStatusCheck" should:

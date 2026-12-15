@@ -66,7 +66,7 @@ case class PersistingService @Inject()(
       frontendServices           <- serviceConfigsConnector.getFrontendServices()
       adminFrontendServices      <- serviceConfigsConnector.getAdminFrontendServices()
       ghRepos                    <- githubConnector.getRepos()
-      allRepos                   =  ghRepos.map(r => r.name -> r.toGitRepository).toMap
+      allRepos                   =  ghRepos.map(r => r.name -> GitRepository.fromGhRepository(r)).toMap
       orphanRepos                =  (allRepos -- reposWithTeams.map(_.name).toSet).values
       toPersistRepos             =  (reposWithTeams ++ orphanRepos)
                                       .map(r => defineServiceType(r, isFrontend = frontendServices.contains(r.name), isAdmin = adminFrontendServices.contains(r.name)))
@@ -104,7 +104,7 @@ case class PersistingService @Inject()(
                           githubConnector
                             .getReposForTeam(team)
                             .map: ghRepos =>
-                              acc ++ Map(team.name -> ghRepos.map(_.toGitRepository).sortBy(_.name))
+                              acc ++ Map(team.name -> ghRepos.map(GitRepository.fromGhRepository).sortBy(_.name))
       repos          =  teamReposMap.values.flatten.toList.distinctBy(_.name)
       teamsForRepo   =  teamReposMap.toList.flatMap((teamName, repos) => repos.map(r => (r.name, teamName))).groupMap(_._1)(_._2)
       reposWithTeams =  repos.map: repo =>
@@ -132,7 +132,7 @@ case class PersistingService @Inject()(
                                   githubConnector.getRepo(repoName)
                                 , s"not found on github"
                                 )
-      rawRepo                =  ghRepo.toGitRepository
+      rawRepo                =  GitRepository.fromGhRepository(ghRepo)
       teams                  <- EitherT.liftF(githubConnector.getTeams(repoName).map(_.filterNot(team => hiddenTeams.contains(team))))
       isFrontendService      <- EitherT
                                  .liftF(serviceConfigsConnector.hasFrontendRoutes(repoName))

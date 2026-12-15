@@ -37,71 +37,7 @@ case class GhRepository(
   branchProtection  : Option[BranchProtection],
   repositoryYamlText: Option[String],
   repoTypeHeuristics: RepoTypeHeuristics
-):
-
-  def toGitRepository: GitRepository =
-    val manifestDetails: ManifestDetails =
-      repositoryYamlText
-        .flatMap(ManifestDetails.parse(name, _))
-        .getOrElse(
-          ManifestDetails(
-            organisation         = None,
-            repoType             = None,
-            serviceType          = None,
-            testType             = None,
-            tags                 = None,
-            digitalServiceName   = None,
-            description          = None,
-            endOfLifeDate        = None,
-            owningTeams          = Seq.empty,
-            prototypeName        = None,
-            prototypeAutoPublish = None,
-            serviceNowMapping    = None
-          )
-        )
-
-    val repoType: RepoType =
-      if   manifestDetails.organisation == Some(Organisation.Mdtp)
-      then manifestDetails.repoType.getOrElse(repoTypeHeuristics.inferredRepoType)
-      else RepoType.Other
-
-    val testType: Option[TestType] =
-      manifestDetails
-        .testType
-        .orElse(ManifestDetails.deriveTestType(name))
-
-    val prototypeName: Option[String] =
-      Option.when(repoType == RepoType.Prototype)(
-        manifestDetails
-          .prototypeName
-          .getOrElse(name) // default to repository name if not defined in repository.yaml
-      )
-
-    GitRepository(
-      name                 = name,
-      organisation         = manifestDetails.organisation,
-      description          = manifestDetails.description.getOrElse(""),
-      url                  = htmlUrl,
-      createdDate          = createdDate,
-      lastActiveDate       = pushedAt,
-      endOfLifeDate        = manifestDetails.endOfLifeDate,
-      isPrivate            = isPrivate,
-      repoType             = repoType,
-      serviceType          = manifestDetails.serviceType,
-      testType             = testType,
-      tags                 = manifestDetails.tags,
-      digitalServiceName   = manifestDetails.digitalServiceName,
-      owningTeams          = manifestDetails.owningTeams.sorted,
-      language             = language,
-      isArchived           = isArchived,
-      defaultBranch        = defaultBranch,
-      branchProtection     = branchProtection,
-      isDeprecated         = manifestDetails.isDeprecated,
-      prototypeName        = prototypeName,
-      prototypeAutoPublish = manifestDetails.prototypeAutoPublish,
-      serviceNowMapping    = manifestDetails.serviceNowMapping,
-      repositoryYamlText   = repositoryYamlText
-    )
+)
 
 object GhRepository:
 
@@ -163,4 +99,3 @@ object GhRepository:
     ~ (__ \ "repositoryYaml" \ "text"                         ).readNullable[String]
     ~ RepoTypeHeuristics.reads
     )(apply _)
-

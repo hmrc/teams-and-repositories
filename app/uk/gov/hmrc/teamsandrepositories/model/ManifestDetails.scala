@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.teamsandrepositories.connector
+package uk.gov.hmrc.teamsandrepositories.model
 
 import play.api.Logger
-import uk.gov.hmrc.teamsandrepositories.model.*
 import uk.gov.hmrc.teamsandrepositories.util.Parser
 
 import java.time.Instant
@@ -43,7 +42,7 @@ case class ManifestDetails(
 object ManifestDetails:
   import uk.gov.hmrc.teamsandrepositories.util.YamlMap
 
-  private val logger = Logger("uk.gov.hmrc.teamsandrepositories.connector.GhRepository$ManifestDetails$")
+  private val logger = Logger("uk.gov.hmrc.teamsandrepositories.model.ManifestDetails$")
 
   private def formatDigitalServiceName(name: String): String =
     name
