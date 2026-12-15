@@ -77,6 +77,6 @@ object ManifestDetails:
         , isDeprecated         = config.get[Boolean]("deprecated").getOrElse(false)
         , prototypeName        = config.get[String]("prototype-name")
         , prototypeAutoPublish = config.get[Boolean]("prototype-auto-publish")
-        , serviceNowMapping    = config.get[String]("serviceNowMapping")
+        , serviceNowMapping    = config.getAsStringOpt("serviceNowMapping")
         )
         Some(manifestDetails)

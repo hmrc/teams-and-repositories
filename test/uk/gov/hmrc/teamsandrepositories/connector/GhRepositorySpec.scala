@@ -17,16 +17,19 @@
 package uk.gov.hmrc.teamsandrepositories.connector
 
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.OptionValues
+import org.scalatest.prop.TableDrivenPropertyChecks.forAll
+import org.scalatest.prop.Tables.Table
 import org.scalatest.wordspec.AnyWordSpec
 import org.scalatestplus.mockito.MockitoSugar
-import play.api.libs.json.{JsNull, Json}
+import play.api.libs.json.{JsNull, JsValue, Json}
 import uk.gov.hmrc.teamsandrepositories.config.GithubConfig
 import uk.gov.hmrc.teamsandrepositories.connector.GhRepository.RepoTypeHeuristics
 import uk.gov.hmrc.teamsandrepositories.model.{Organisation, RepoType, TestType}
 
 import java.time.Instant
 
-class GhRepositorySpec extends AnyWordSpec with Matchers with MockitoSugar:
+class GhRepositorySpec extends AnyWordSpec with Matchers with OptionValues with MockitoSugar:
 
   private val heuristics = RepoTypeHeuristics(
     prototypeInName = false,
@@ -57,15 +60,17 @@ class GhRepositorySpec extends AnyWordSpec with Matchers with MockitoSugar:
 
   "ManifestDetails parsing" should:
     "return no mapping when the key is absent" in:
-      ManifestDetails.parse("repo", "type: service").get.serviceNowMapping shouldBe None
+      ManifestDetails.parse("repo", "type: service").value.serviceNowMapping shouldBe None
 
     "retain the existing behavior for null and unexpected mapping types" in:
-      ManifestDetails.parse("repo", "serviceNowMapping: null").get.serviceNowMapping shouldBe Some(null)
-      val mapping = ManifestDetails.parse("repo", "serviceNowMapping: 123").get.serviceNowMapping
-      intercept[ClassCastException](mapping.get.length)
+      val parsedUnexpected = ManifestDetails.parse("repo", "serviceNowMapping: 123")
+      parsedUnexpected.value.serviceNowMapping.value shouldBe "123"
+
+      val parsedYamlWithNull = ManifestDetails.parse("repo", "serviceNowMapping: null")
+      parsedYamlWithNull.value.serviceNowMapping shouldBe None
 
     "return None for malformed YAML" in:
-      ManifestDetails.parse("repo", "serviceNowMapping: [").isDefined shouldBe false
+      ManifestDetails.parse("repo", "serviceNowMapping: [") shouldBe None
 
   "GhRepository.toGitRepository" should:
     "parse the mapping and preserve the original YAML" in:
@@ -79,14 +84,19 @@ class GhRepositorySpec extends AnyWordSpec with Matchers with MockitoSugar:
       result.testType shouldBe Some(TestType.Acceptance)
 
     "retain fallback behavior for missing and malformed manifests" in:
-      val malformed = "serviceNowMapping: ["
-      for yaml <- Seq(None, Some(malformed)) do
-        val result = repository.copy(repositoryYamlText = yaml).toGitRepository
-        result.organisation shouldBe None
-        result.repoType shouldBe RepoType.Other
-        result.serviceNowMapping shouldBe None
-        result.repositoryYamlText shouldBe yaml
-        result.testType shouldBe Some(TestType.Acceptance)
+      val cases = Table(
+        ("caseName", "yaml"),
+        ("missing manifest", None),
+        ("malformed manifest", Some("serviceNowMapping: ["))
+      )
+      forAll(cases): (caseName, yaml) =>
+        withClue(s"$caseName: "):
+          val result = repository.copy(repositoryYamlText = yaml).toGitRepository
+          result.organisation shouldBe None
+          result.repoType shouldBe RepoType.Other
+          result.serviceNowMapping shouldBe None
+          result.repositoryYamlText shouldBe yaml
+          result.testType shouldBe Some(TestType.Acceptance)
 
     "prefer manifest types over heuristics and inferred test types" in:
       val result = repository.copy(
@@ -113,7 +123,7 @@ class GhRepositorySpec extends AnyWordSpec with Matchers with MockitoSugar:
   "GhRepository.reads" should:
     "read repository YAML text when present and handle missing or null blobs" in:
       val config = mock[GithubConfig]
-      val json = Json.obj(
+      val baseJson = Json.obj(
         "name" -> "example",
         "url" -> "https://github.com/hmrc/example",
         "isFork" -> false,
@@ -121,12 +131,16 @@ class GhRepositorySpec extends AnyWordSpec with Matchers with MockitoSugar:
         "isPrivate" -> false,
         "isArchived" -> false
       )
-      val yaml = "serviceNowMapping: some-mapping\n"
+      val yaml = "serviceNowMapping: ABC1234567\n"
       val reads = GhRepository.reads(config)
+      def withRepositoryYaml(blob: JsValue): JsValue =
+        baseJson ++ Json.obj("repositoryYaml" -> blob)
+      def decode(json: JsValue): GhRepository =
+        json.as[GhRepository](reads)
 
-      val decoded = reads.reads(json ++ Json.obj("repositoryYaml" -> Json.obj("text" -> yaml))).get
+      val decoded = decode(withRepositoryYaml(Json.obj("text" -> yaml)))
       decoded.repositoryYamlText shouldBe Some(yaml)
-      decoded.toGitRepository.serviceNowMapping shouldBe Some("some-mapping")
-      reads.reads(json).get.repositoryYamlText shouldBe None
-      reads.reads(json ++ Json.obj("repositoryYaml" -> JsNull)).get.repositoryYamlText shouldBe None
-      reads.reads(json ++ Json.obj("repositoryYaml" -> Json.obj("text" -> JsNull))).get.repositoryYamlText shouldBe None
+      decoded.toGitRepository.serviceNowMapping shouldBe Some("ABC1234567")
+      decode(baseJson).repositoryYamlText shouldBe None
+      decode(withRepositoryYaml(JsNull)).repositoryYamlText shouldBe None
+      decode(withRepositoryYaml(Json.obj("text" -> JsNull))).repositoryYamlText shouldBe None
