@@ -34,13 +34,6 @@ case class YamlMap(asMap: Map[String, Object]) extends Logging:
       case t: A => Some(t)
       case _    => None
 
-  def getAsStringOpt(key: String): Option[String] =
-    asMap.get(key).flatMap:
-      case value: String             => Some(value)
-      case value: java.lang.Number   => Some(value.toString)
-      case value: java.lang.Boolean  => Some(value.toString)
-      case _                         => None
-
   def getArray(key: String): Option[List[String]] =
     try
       get[java.util.List[String]](key).map(_.asScala.toList)
