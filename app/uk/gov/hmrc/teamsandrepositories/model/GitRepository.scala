@@ -18,7 +18,7 @@ package uk.gov.hmrc.teamsandrepositories.model
 
 import play.api.libs.json._
 import uk.gov.hmrc.mongo.play.json.formats.MongoJavatimeFormats
-import uk.gov.hmrc.teamsandrepositories.connector.{BranchProtection, GhRepository}
+import uk.gov.hmrc.teamsandrepositories.connector.BranchProtection
 
 import java.time.Instant
 
@@ -57,70 +57,6 @@ object GitRepository:
   private given Format[TestType]         = TestType.format
   private given Format[Tag]              = Tag.format
   private given Format[BranchProtection] = BranchProtection.format
-
-  def fromGhRepository(ghRepository: GhRepository): GitRepository =
-    val manifestDetails: ManifestDetails =
-      ghRepository.repositoryYamlText
-        .flatMap(ManifestDetails.parse(ghRepository.name, _))
-        .getOrElse(
-          ManifestDetails(
-            organisation         = None,
-            repoType             = None,
-            serviceType          = None,
-            testType             = None,
-            tags                 = None,
-            digitalServiceName   = None,
-            description          = None,
-            endOfLifeDate        = None,
-            owningTeams          = Seq.empty,
-            prototypeName        = None,
-            prototypeAutoPublish = None,
-            serviceNowMapping    = None
-          )
-        )
-
-    val repoType: RepoType =
-      if   manifestDetails.organisation == Some(Organisation.Mdtp)
-      then manifestDetails.repoType.getOrElse(ghRepository.repoTypeHeuristics.inferredRepoType)
-      else RepoType.Other
-
-    val testType: Option[TestType] =
-      manifestDetails
-        .testType
-        .orElse(ManifestDetails.deriveTestType(ghRepository.name))
-
-    val prototypeName: Option[String] =
-      Option.when(repoType == RepoType.Prototype)(
-        manifestDetails
-          .prototypeName
-          .getOrElse(ghRepository.name) // default to repository name if not defined in repository.yaml
-      )
-
-    GitRepository(
-      name                 = ghRepository.name,
-      organisation         = manifestDetails.organisation,
-      description          = manifestDetails.description.getOrElse(""),
-      url                  = ghRepository.htmlUrl,
-      createdDate          = ghRepository.createdDate,
-      lastActiveDate       = ghRepository.pushedAt,
-      endOfLifeDate        = manifestDetails.endOfLifeDate,
-      isPrivate            = ghRepository.isPrivate,
-      repoType             = repoType,
-      serviceType          = manifestDetails.serviceType,
-      testType             = testType,
-      tags                 = manifestDetails.tags,
-      digitalServiceName   = manifestDetails.digitalServiceName,
-      owningTeams          = manifestDetails.owningTeams.sorted,
-      language             = ghRepository.language,
-      isArchived           = ghRepository.isArchived,
-      defaultBranch        = ghRepository.defaultBranch,
-      branchProtection     = ghRepository.branchProtection,
-      isDeprecated         = manifestDetails.isDeprecated,
-      prototypeName        = prototypeName,
-      prototypeAutoPublish = manifestDetails.prototypeAutoPublish,
-      serviceNowMapping    = manifestDetails.serviceNowMapping,
-      repositoryYamlText   = ghRepository.repositoryYamlText
-    )
 
   val apiFormat: Format[GitRepository] = Format(
     Json.reads[GitRepository], // over 22 fields
